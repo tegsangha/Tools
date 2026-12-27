@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hockey positioning board</title>
+<meta name="claude:search" content="An interactive ice hockey coaching board for teaching kids where to be on the ice. Drag players and the puck by touch, watch preset plays run step by step, highlight one position, take a where-should-you-be quiz, and build and save your own plays. Red, white and yellow rink look. Also known as a rink whiteboard, tactics board or play animator.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17181b);--ink:light-dark(#16181d,#f4f4f2);--soft:light-dark(#f1f0ee,#26282d);--mute:light-dark(#585c66,#b3b6be);--red:#b80f2a;--yel:#ffd21f;--line:light-dark(#c9c8c4,#4a4d55)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;line-height:1.08;margin:0}
+p{margin:0}
+.w{max-width:1240px;margin:auto;padding-inline:16px}
+button,select,input{font:600 16px/1.2 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--soft);border:0;border-radius:8px;min-height:44px;padding:8px 14px}
+button{cursor:pointer;touch-action:manipulation}
+select,input{width:100%;border:1px solid var(--line)}input{font-weight:500}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.go{background:var(--red);color:#fff}
+:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100vh;height:100dvh;min-height:460px;display:flex;flex-direction:column}
+#app button,#app select{font-size:15px;min-height:42px;padding:4px 10px}
+header{background:var(--red);color:#fff;border-bottom:4px solid var(--yel);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:6px 10px}
+h1{font-size:21px;margin-right:auto}
+#me{display:grid;grid-template-columns:repeat(6,minmax(0,44px));gap:4px}
+#me button{background:#8d0a1f;color:#fff;padding:0}
+#me button[aria-pressed=true]{background:var(--yel);color:#16181d}
+#nav{display:flex;gap:4px}
+#tabs{display:flex;gap:4px;flex:none}
+#tabs button{background:#8d0a1f;color:#fff}#tabs button[aria-pressed=true]{background:#fff;color:#16181d}
+#nav select{width:230px}
+#stage{flex:1;min-height:0;position:relative;margin:4px}
+#ice{position:absolute;inset:0;width:100%;height:100%;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tok{cursor:grab}
+#cap{height:58px;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;padding:0 10px;font-size:15px;line-height:1.3;align-content:center;align-items:center}
+#cap h2{font-size:18px}
+#tip{background:var(--yel);color:#16181d;border-radius:8px;padding:6px 10px;font-weight:500}
+#bot{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px max(8px,env(safe-area-inset-bottom,0px));justify-content:center}
+#trans{display:flex;gap:6px;flex:1 1 210px;max-width:560px}#trans button{flex:1}#trans #play{flex:1.4}
+#pQuiz,#tools{display:flex;gap:6px;align-items:center}
+#prog{display:flex;gap:4px;padding:0 10px}
+#prog button{flex:1;min-height:20px!important;padding:0;background:none;position:relative}
+#prog button::after{content:"";position:absolute;inset:7px 0;border-radius:4px;background:var(--line)}
+#prog button.on::after{background:var(--red)}
+#app.solo header,#app.solo #cap:not(.q),#app.solo #prog{display:none}
+#more{padding-block:20px 28px;display:grid;gap:14px}
+#opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:640px}
+#opts label{font-size:14px;color:var(--mute)}#opts select{padding-inline:8px}
+.mut{color:var(--mute);font-size:15px}
+@media(max-width:699px){h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#me{width:100%;grid-template-columns:repeat(6,minmax(0,1fr))}#nav{width:100%}#nav select{width:auto;flex:1}#app button,#app select{font-size:14px;padding-inline:8px}header{padding:5px 8px}#stage{margin:2px 0}
+#cap{height:92px;grid-template-columns:1fr;font-size:14px;gap:3px}#cap h2{display:inline;font-size:16px}#cap h2::after{content:attr(data-e)}#cap.q h2{display:none}#say{display:inline}#tip{padding:5px 9px}#tools{width:100%}#tools button{flex:1;padding-inline:4px}}
+@media(max-height:480px) and (orientation:landscape){#app{min-height:300px;display:grid;grid-template-columns:minmax(0,1fr) 176px;grid-template-rows:auto auto 1fr}h1,#prog{display:none}#cap{display:none}#stage{grid-column:1;grid-row:1/4;margin:0}
+header{grid-column:2;grid-row:1;padding:5px;border:0}#me{width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}#nav{flex-wrap:wrap;width:100%}#tabs{width:100%}#tabs button{flex:1;padding-inline:2px!important}#nav select{width:100%;flex:none}
+#cap.q{display:block;height:auto;grid-column:2;grid-row:2;padding:4px 6px;font-size:13px}#cap.q h2,#cap.q:has(#tip:not([hidden])) #say{display:none}#bot{grid-column:2;grid-row:3;align-content:start;padding:5px}#trans,#pQuiz,#tools{flex-wrap:wrap;flex:none;width:100%}#trans button,#tools button,#pQuiz button{flex:1 1 40%!important;padding-inline:3px!important}#solo{width:100%}#app button,#app select{font-size:13px;min-height:34px}}
+</style>
+<div id="app">
+<header><h1>Hockey positioning board</h1><div id="me" role="group" aria-label="My player's position"></div>
+<div id="nav"><div id="tabs" role="group" aria-label="Mode"><button data-m="plays" id="tab-plays">Plays</button><button data-m="quiz" id="tab-quiz">Quiz</button><button data-m="free" id="tab-free">My board</button></div><select id="pick" aria-label="Choose a play"></select></div></header>
+<div id="stage"><svg id="ice" role="img" aria-label="Hockey rink with movable players" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="cap"><div><h2 id="ttl"></h2> <p id="say" aria-live="polite"></p></div><p id="tip"></p></div>
+<div id="prog"></div>
+<div id="bot">
+ <div id="tools"><button id="tMove">Move</button><button id="tDraw">Draw</button><button id="undo">Undo</button><button id="clr">Clear</button><button id="addS" class="go">Add step</button></div>
+ <div id="trans"><button id="back">Back</button><button id="play" class="go">Play</button><button id="next">Next</button><button id="putback" hidden>Put back</button></div>
+ <div id="pQuiz"><button id="check" class="go">Check my spot</button><button id="nq">New question</button><span id="score" class="mut"></span></div>
+ <button id="solo" aria-pressed="false">Board only</button>
+</div>
+</div>
+<div class="w" id="more">
+ <div id="opts">
+  <label>Speed<select id="speed"><option value=".55">Slow</option><option value="1" selected>Normal</option><option value="1.7">Fast</option></select></label>
+  <label>After a play<select id="after"><option value="next">Next play</option><option value="loop">Repeat it</option><option value="stop">Stop</option></select></label>
+  <label>View<select id="view"><option value="auto">Follow puck</option><option value="full">Full rink</option><option value="d">Our end</option><option value="n">Middle</option><option value="o">Their end</option></select></label>
+ </div>
+ <div id="pFree" style="display:grid;gap:10px;max-width:640px">
+  <label class="mut">Start from<select id="start"></select></label>
+  <label class="mut">What to say at this step<input id="note" maxlength="240" placeholder="Stay between him and the net"></label>
+  <label class="mut">Play name<input id="nm" maxlength="60" placeholder="Our Tuesday breakout"></label>
+  <div class="row"><button id="save" class="go">Save play</button><button id="opp">Other team</button><button id="delS">Remove step</button><span id="msg" class="mut" role="status"></span></div>
+ </div>
+ <div class="row"><span id="pPlays" class="row"><button id="copy">Edit a copy</button><button id="del" hidden>Delete play</button></span><button id="turn">Turn rink</button><button id="pdf">Save as PDF</button><span id="pmsg" class="mut" role="status"></span></div>
+</div>
+<style>
+#guide{background:var(--red);color:#fff;border-top:6px solid var(--yel);padding-block:32px 40px}
+#guide h2{font-size:38px}#guide>.w>p{font-size:19px;max-width:60ch;margin-top:8px}
+#jobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px 32px;margin-top:22px}
+#jobs h3{font-size:24px;margin-bottom:4px}
+#key{padding-block:22px 40px}#key ul{margin:8px 0 0;padding-left:20px}
+</style>
+<section id="guide"><div class="w"><h2 id="gT"></h2><p id="gR"></p><div id="jobs"></div></div></section>
+<section id="key"><div class="w"><h2 style="font-size:26px">Reading the board</h2><ul>
+<li>Red circles are our team, dark squares are the other team, and yellow is your player.</li>
+<li>Our goalie is in the end marked "Our end". We always attack the other way.</li>
+<li>Dashed lines show where our players just skated. The solid dark line is a pass or shot.</li>
+<li>These are common starting points for minor hockey. If your child's coach teaches it differently, go with the coach and use "Edit a copy" to match.</li></ul></div></section>
+<script>
+{
+/* ---------- data: rink is 200 x 85 ft, we attack toward x=200, our left side is small y ---------- */
+const ORD=['C','LW','RW','LD','RD','G'];
+const NAME={C:'Center',LW:'Left wing',RW:'Right wing',LD:'Left defence',RD:'Right defence',G:'Goalie'};
+const GUIDE={
+C:['Help everywhere, all the way back and all the way up.','Go low. Help the defence near the corner, then be the middle pass when we get the puck.','Skate up the middle lane so both wings can pass to you.','Drive to the net or be the helper near the puck. If you are last forward in, stay high.'],
+LW:['Own the left boards. Don\'t drift into the middle chasing the puck.','Cover their defence on your side, near the blue line. When we win the puck, get to the boards by the hash marks.','Stay wide on the left and wait for the puck to cross the blue line first.','Get in on the forecheck, go to the net when the puck is on the other side.'],
+RW:['Own the right boards. Don\'t drift into the middle chasing the puck.','Cover their defence on your side, near the blue line. When we win the puck, get to the boards by the hash marks.','Stay wide on the right and wait for the puck to cross the blue line first.','Get in on the forecheck, go to the net when the puck is on the other side.'],
+LD:['Stay on the net side. Be between your check and our goal.','Puck in your corner: go to it. Puck in the other corner: stand in front of our net.','Follow the play up and stay behind the forwards. Skate backward early when they come at you.','Stand just inside the blue line. Keep pucks in, and go back first if we lose it.'],
+RD:['Stay on the net side. Be between your check and our goal.','Puck in your corner: go to it. Puck in the other corner: stand in front of our net.','Follow the play up and stay behind the forwards. Skate backward early when they come at you.','Stand just inside the blue line. Keep pucks in, and go back first if we lose it.'],
+G:['Stay square to the puck and in the middle of the shooting angle.','Hug the post when the puck is low. Step to the top of the crease when it is out high.','Come out a little and get set before they cross our blue line.','Stay ready and talk. You can see the whole ice, so call out open players.']};
+/* step: [title, say, us, them, puck, tips]. Puck: 'C' ours, 'oC' theirs, or [x,y]. */
+const P=(id,g,name,...steps)=>({id,g,name,steps});
+const PLAYS=[
+P('dz','Our end','Defensive zone coverage',
+['Puck in our left corner','One player goes to the puck, one helps, one guards the net.','C:30,21 LW:54,21 RW:38,50 LD:22,16 RD:18,48 G:12.5,39.5','C:27,31 LW:23,58 RW:14,11 LD:68,64 RD:68,16','oRW',{C:'Help LD. Stay close enough to grab a loose puck.',LW:'Cover their defence at the point. Stay between them and our net.',RW:'Slide into the slot. You guard the middle when the puck is far away.',LD:'Your corner, your puck. Skate at them from the net side.',RD:'Guard the front of the net. Find the player there and stay close.',G:'Hug the post on the puck side.'}],
+['They pass up to the point','The winger on that side goes out to meet it.','C:37,29 LW:60,18 RW:46,50 LD:20,30 RD:17,51 G:15.5,40.5','C:29,35 LW:23,58 RW:22,22 LD:68,64 RD:68,16','oRD',{C:'Come up a bit. Stay with their center in front.',LW:'Go! Get in the shooting lane with your stick on the ice.',RW:'Stay in the middle. Be ready if they pass across.',LD:'Leave the corner and get back to the net side.',RD:'Stay with your player at the net. Don\'t chase.',G:'Step out to the top of the crease.'}],
+['They pass across the blue line','The wingers trade jobs. One goes out, one drops in.','C:33,46 LW:47,32 RW:60,62 LD:18,34 RD:21,53 G:15.5,44.5','C:27,39 LW:21,62 RW:24,27 LD:68,64 RD:68,16','oLD',{C:'Keep to the middle, close to their center.',LW:'Drop into the slot now. The puck left your side.',RW:'Your turn. Go out to their defence.',LD:'Net front. Watch for the player behind you.',RD:'Stay on the net side of their winger.',G:'Slide across and get square to the shooter.'}],
+['Puck goes to the right corner','Same shape as the start, but flipped over.','C:30,63 LW:38,36 RW:54,64 LD:18,37 RD:22,69 G:12.5,45.5','C:27,53 LW:14,74 RW:24,28 LD:68,68 RD:68,20','oLW',{C:'Follow the puck side. Help RD.',LW:'You have the slot now. Head on a swivel.',RW:'Cover their defence on your side.',LD:'Now you are the net guard.',RD:'Your corner now. Go to the puck.',G:'Hug the other post.'}]),
+P('bo','Our end','Breakout up the boards',
+['Our defence gets the puck','Everyone gives RD a place to pass.','C:32,42 LW:42,16 RW:46,66 LD:20,37 RD:11,68 G:13,44','C:42,56 LW:66,68 RW:66,20 LD:102,60 RD:102,26','RD',{C:'Come back deep. Don\'t leave the zone early.',LW:'Start coming back on your side.',RW:'Hurry to the boards near the hash marks.',LD:'Guard the net until we are out.',RD:'Look over your shoulder before you touch the puck.',G:'Tell RD if someone is chasing.'}],
+['Winger to the wall, center swings low','Now RD has two passes to choose from.','C:21,56 LW:44,20 RW:36,78 LD:16,34 RD:10,65 G:13,43','C:26,68 LW:62,70 RW:62,24 LD:98,60 RD:98,26','RD',{C:'Swing low under the puck, like a big letter U.',LW:'Stay on your side. Don\'t fly out of the zone.',RW:'Back near the boards so you can see the whole ice.',LD:'Be the safe pass behind you if RD is stuck.',RD:'Head up. Boards first, middle only if it is open.',G:'Back in your net.'}],
+['Pass to the winger','Hard, flat pass to the boards.','C:35,58 LW:54,22 RW:38,78 LD:19,36 RD:16,58 G:13,43','C:22,69 LW:55,73 RW:62,28 LD:94,60 RD:94,26','RW',{C:'Keep skating. Stay close so RW has an easy pass.',LW:'Start moving up your lane.',RW:'Catch it and look to the middle right away.',LD:'Hold the net front one more second.',RD:'After you pass, get back to the front of the net.',G:'Watch the puck all the way out.'}],
+['Bump it to the center','A short pass beats their winger.','C:55,52 LW:73,24 RW:54,79 LD:32,34 RD:32,56 G:14,42.5','C:42,60 LW:58,68 RW:72,36 LD:104,56 RD:104,30','C',{C:'Take the pass in full stride.',LW:'Go wide and fast. Stay on your side.',RW:'Chip it to C, then sprint up the boards.',LD:'Follow the play. Leave a gap behind them.',RD:'Follow the play. Don\'t stand and watch.',G:'Good. Stay ready.'}],
+['Out of the zone together','Three lanes across, defence close behind.','C:92,44 LW:92,18 RW:90,70 LD:64,32 RD:64,55 G:15,42.5','C:80,54 LW:80,66 RW:88,30 LD:122,54 RD:122,32','C',{C:'Middle lane with the puck. Head up.',LW:'Left lane. Stay wide.',RW:'Right lane. Stay wide.',LD:'Trail the play as the safe pass.',RD:'Trail the play, side by side with LD.',G:'Come out to the top of the crease.'}]),
+P('d2d','Our end','Breakout behind the net',
+['The strong side is blocked','Their players are on RD and RW. We need another way.','C:28,54 LW:46,14 RW:38,77 LD:20,34 RD:5,60 G:12.5,45','C:17,64 LW:46,74 RW:58,30 LD:80,64 RD:84,28','RD',{C:'Stay low on the puck side to draw them in.',LW:'Get ready. The puck is coming to your side.',RW:'Stay on the wall so they keep covering you.',LD:'Call for it! Head behind the goal line.',RD:'Look up. It is closed, so use your partner.',G:'Yell "over!" so RD knows.'}],
+['Pass behind the net','Defence to defence, along the boards.','C:25,44 LW:34,8 RW:44,74 LD:6,25 RD:7,58 G:12.5,40','C:14,62 LW:52,68 RW:50,26 LD:80,64 RD:82,28','LD',{C:'Swing across to the new puck side.',LW:'Get to the boards by the hash marks.',RW:'Start sliding toward the middle.',LD:'Get to an open spot and catch it moving.',RD:'Firm pass, then go to the net front.',G:'Keep your stick out of the way.'}],
+['Up the other boards','They are all on the wrong side now.','C:36,26 LW:38,7 RW:60,58 LD:14,20 RD:20,47 G:13,40','C:22,36 LW:46,58 RW:50,20 LD:82,60 RD:82,24','LW',{C:'Come under LW for the short pass.',LW:'Catch it, then look to the middle.',RW:'Go up the far side. Stay onside.',LD:'Pass, then follow.',RD:'Guard the net front.',G:'Track the puck.'}],
+['And out we go','C takes it up the middle.','C:66,34 LW:60,10 RW:80,64 LD:38,28 RD:38,52 G:15,42','C:50,40 LW:62,54 RW:58,20 LD:104,56 RD:104,28','C',{C:'Skate! You have open ice.',LW:'Join the rush on the left.',RW:'Stay wide right for a pass.',LD:'Follow up the ice.',RD:'Follow up the ice.',G:'Top of the crease.'}]),
+P('bc','Our end','Backcheck to coverage',
+['They break out on us','Forwards turn and skate hard to our net.','C:124,40 LW:128,16 RW:128,70 LD:90,33 RD:90,54 G:16,42.5','C:112,46 LW:108,72 RW:108,14 LD:138,58 RD:138,28','oC',{C:'Turn right away. Come back up the middle.',LW:'Sprint back inside the dots, not along the boards.',RW:'Sprint back inside the dots, not along the boards.',LD:'Skate backward. Stay in the middle of the ice.',RD:'Skate backward. Stay in the middle of the ice.',G:'Get out and get set.'}],
+['Slow them down','The defence stays close, about two stick lengths away.','C:96,41 LW:92,24 RW:94,62 LD:68,33 RD:68,53 G:16,42.5','C:84,46 LW:82,72 RW:82,14 LD:118,58 RD:118,28','oC',{C:'Catch their center from behind. Stick on the ice.',LW:'Look for the winger on your side.',RW:'Look for the winger on your side.',LD:'Match their speed. Don\'t back in too far.',RD:'Match their speed. Don\'t back in too far.',G:'Stay centered on the puck.'}],
+['They pass wide','RD steers the puck carrier to the outside.','C:53,49 LW:55,22 RW:64,60 LD:37,40 RD:41,62 G:15,44.5','C:47,42 LW:50,72 RW:47,15 LD:84,60 RD:84,28','oLW',{C:'Take their center. Stick on their stick.',LW:'Pick up the far winger.',RW:'Come back to the high slot on your side.',LD:'Guard the middle and the net.',RD:'Keep them outside. Stay between them and the net.',G:'Move with the puck.'}],
+['Everyone is home','Rush over. Now it is normal coverage.','C:32,60 LW:42,34 RW:54,62 LD:18,38 RD:24,67 G:12.5,45.5','C:28,50 LW:16,74 RW:24,27 LD:68,64 RD:68,24','oLW',{C:'Help RD down low.',LW:'Slot. Watch the far side.',RW:'Cover their defence at the point.',LD:'Net front.',RD:'Finish the job in the corner.',G:'Hug the post.'}]),
+P('t21','Our end','2-on-1: one defence back',
+['Two of them, one of you','RD is alone. Get to the middle, between them.','C:118,50 LD:116,28 RD:72,43 G:18,41.5 LW:x RW:x','C:92,26 LW:92,60 RW:x LD:x RD:x','oC',{C:'Skate as hard as you can to catch up.',LD:'Skate back hard. Head for the far player.',RD:'Get between the two of them.',G:'Come out and challenge.'}],
+['Don\'t chase the puck','If RD goes to the puck, the other player is all alone.','C:76,54 LD:76,30 RD:43,42 G:16,40','C:58,22 LW:58,63','oC',{C:'Go for the player without the puck.',LD:'Go for the puck carrier from behind.',RD:'Stay in the middle. Keep your stick in the passing lane.',G:'The shooter is yours.'}],
+['Defence takes the pass, goalie takes the shot','That is the deal every time.','C:46,56 LD:48,28 RD:28,44 G:14,39','C:33,21 LW:28,61','oC',{C:'Almost there. Tie up their stick.',LD:'Pressure from behind so they shoot early.',RD:'Block the pass across. Let the goalie have the shooter.',G:'Square up to the shooter.'}],
+['Save, then clear the rebound','Everyone gets back to the net front.','C:30,55 LD:28,28 RD:19,49 G:13,39','C:24,22 LW:25,62',[17.5,37.5],{C:'Cover the far player so there is no rebound goal.',LD:'Box out the shooter.',RD:'Clear the puck to the corner, never up the middle.',G:'Freeze it or steer it to the corner.'}]),
+P('nz','Moving up','Rush with three lanes',
+['Spread out','Left, middle and right. Leave space between you.','C:84,44 LW:82,17 RW:82,70 LD:60,32 RD:60,56 G:16,42.5','C:68,50 LW:66,68 RW:66,18 LD:114,54 RD:114,32','C',{C:'Middle lane.',LW:'Left lane, near the boards.',RW:'Right lane, near the boards.',LD:'Follow behind.',RD:'Follow behind.',G:'Watch from the top of the crease.'}],
+['Pass wide','Move the puck to the outside before the blue line.','C:108,46 LW:110,16 RW:113,72 LD:82,32 RD:82,56 G:18,42.5','C:94,52 LW:92,66 RW:92,20 LD:134,56 RD:134,34','RW',{C:'Pass, then keep skating to the middle.',LW:'Slow down a bit. Puck goes in first.',RW:'Catch it with speed.',LD:'Stay close as the back-up pass.',RD:'Stay close as the back-up pass.',G:'Stay ready.'}],
+['Puck in first','RW carries it over the line, then everyone goes.','C:134,47 LW:132,16 RW:142,74 LD:108,30 RD:108,56 G:18,42.5','C:122,52 LW:120,64 RW:120,22 LD:154,64 RD:155,40','RW',{C:'Drive straight at the net.',LW:'Stay wide on the far side.',RW:'Carry it in wide.',LD:'Move up to the blue line.',RD:'Move up to the blue line.',G:'Stay ready.'}],
+['Middle player drives the net','C pulls a defender away and opens space.','C:174,46 LW:160,22 RW:160,72 LD:130,30 RD:130,58 G:18,42.5','C:150,50 LW:144,62 RW:140,26 LD:168,64 RD:178,40','RW',{C:'Go right to the front of the net, stick down.',LW:'Find the open ice on the far side.',RW:'Hold it. Let C get to the net.',LD:'Stop just inside the blue line.',RD:'Stop just inside the blue line.',G:'Stay ready.'}],
+['Pass across and shoot','C is in front for the rebound.','C:180,48 LW:166,25 RW:170,66 LD:132,32 RD:132,56 G:18,42.5','C:162,46 LW:150,58 RW:150,28 LD:174,58 RD:176,38','LW',{C:'Screen the goalie. Look for a rebound.',LW:'Shoot it quickly.',RW:'Go to the net after the pass.',LD:'Stay at the line in case it comes out.',RD:'Stay at the line in case it comes out.',G:'Stay ready.'}]),
+P('cf','Moving up','Center ice faceoff',
+['Line up','Stay outside the circle and on your side of the red line.','C:95.5,42.5 LW:95.5,22 RW:95.5,63 LD:80,28 RD:80,57 G:16,42.5','C:104.5,42.5 LW:104.5,63 RW:104.5,22 LD:120,57 RD:120,28',[100,42.5],{C:'Stick down, eyes on the puck.',LW:'Beside their winger. Know who you cover.',RW:'Beside their winger. Know who you cover.',LD:'Behind your winger, ready for the puck.',RD:'Behind your winger, ready for the puck.',G:'Get set.'}],
+['Win it back','C pulls it back to the defence.','C:99,46 LW:101,17 RW:101,69 LD:78,32 RD:76,58 G:16,42.5','C:92,39 LW:98,60 RW:97,25 LD:120,55 RD:120,30','LD',{C:'Pull it back, then get in their way.',LW:'Step in front of their winger, then go wide.',RW:'Step in front of their winger, then go wide.',LD:'Pick it up and skate a step back.',RD:'Slide wide so LD can pass to you.',G:'Stay ready.'}],
+['Across to the other defence','Their forwards chase one side, so use the other.','C:97,50 LW:108,15 RW:104,75 LD:74,32 RD:76,60 G:16,42.5','C:84,39 LW:92,60 RW:88,26 LD:120,58 RD:120,30','RD',{C:'Get open in the middle.',LW:'Go wide and stay onside.',RW:'Get to the boards for the pass.',LD:'Pass, then stay behind as back-up.',RD:'Catch it and look up the boards.',G:'Stay ready.'}],
+['Up to the winger','Now attack with three lanes.','C:104,48 LW:112,16 RW:112,75 LD:80,34 RD:82,58 G:17,42.5','C:90,44 LW:92,66 RW:98,26 LD:130,62 RD:130,36','RW',{C:'Skate the middle lane with RW.',LW:'Stay behind the puck at the blue line.',RW:'Take it wide and carry it in.',LD:'Follow the play.',RD:'Pass, then follow.',G:'Stay ready.'}]),
+P('dfo','Our end','Faceoff in our end',
+['Line up','Every player has someone to cover.','C:26.5,20.5 LW:27,5 RW:27,36 LD:16,14 RD:20,34 G:13.5,40','C:35.5,20.5 LW:35.5,36 RW:35.5,5.5 LD:64,42 RD:64,12',[31,20.5],{C:'Win it back or tie up their stick.',LW:'On the boards. Ready to chase or break out.',RW:'Slot side. You go out to their point if we lose it.',LD:'Behind C, ready to grab the puck.',RD:'Front of the net.',G:'Get square to the dot.'}],
+['Win it back','LD gets it. Everyone else buys time.','C:29,25 LW:36,6 RW:42,38 LD:11,17 RD:20,35 G:13,39.5','C:22,19 LW:33,42 RW:30,11 LD:64,42 RD:62,12','LD',{C:'Stay in front of their center for a second.',LW:'Get to the boards for the pass.',RW:'Get out toward their defence.',LD:'Pick it up and look up the boards.',RD:'Guard the net.',G:'Watch for a quick shot.'}],
+['Up the boards and out','Just like a normal breakout.','C:40,24 LW:44,6 RW:62,50 LD:15,20 RD:20,47 G:13.5,40','C:22,28 LW:40,44 RW:36,15 LD:76,44 RD:72,14','LW',{C:'Come under LW for the short pass.',LW:'Catch it and get it over the blue line.',RW:'Go up the far side.',LD:'Pass, then stay home.',RD:'Net front until we are out.',G:'Stay ready.'}]),
+P('fc','Their end','Forecheck: first, second, third',
+['Puck goes into their corner','Closest forward goes first. The other two read it.','C:150,46 LW:142,20 RW:160,62 LD:120,28 RD:122,60 G:18,42.5','C:164,38 LW:160,76 RW:160,12 LD:186,71 RD:180,34','oLD',{C:'You are second. Follow, but not too close.',LW:'You are third. Stay high.',RW:'You are first. Go hard, but on an angle.',LD:'Move up to the blue line.',RD:'Move up to the blue line.',G:'Come out to the top of the crease.'}],
+['First steers, second helps','RW skates in from the middle and makes them go up the boards.','C:168,58 LW:153,38 RW:179,65 LD:128,36 RD:131,70 G:18,42.5','C:166,44 LW:162,78 RW:162,16 LD:188,70 RD:182,36','oLD',{C:'Be close enough to jump on a bad pass.',LW:'High slot. If we lose it, you are first back.',RW:'Come from the inside so they can\'t go to the middle.',LD:'Middle of the blue line.',RD:'Hold the line near the boards.',G:'Stay ready.'}],
+['They try the boards','That is where we wanted it. C jumps on it.','C:166,70 LW:150,45 RW:174,60 LD:128,38 RD:135,74 G:18,42.5','C:162,50 LW:158,78 RW:154,18 LD:184,66 RD:180,40','oLW',{C:'Go! Get your stick on the puck.',LW:'Stay in the middle. Don\'t get pulled to the boards.',RW:'You are the helper now.',LD:'Be the safety.',RD:'Block the boards so it can\'t get out.',G:'Stay ready.'}],
+['We win it and find the slot','LW stayed high, so LW is open.','C:168,72 LW:164,42 RW:180,48 LD:130,34 RD:132,64 G:18,42.5','C:158,54 LW:154,70 RW:148,24 LD:180,60 RD:176,36','LW',{C:'Quick pass to the slot.',LW:'Shoot! This is why you stayed high.',RW:'Go to the net for a rebound.',LD:'Stay at the line.',RD:'Stay at the line.',G:'Stay ready.'}]),
+P('cy','Their end','Cycle in the corner',
+['Make a triangle','Puck, helper, net front. Never all in the corner.','C:168,60 LW:178,34 RW:185,71 LD:131,32 RD:131,64 G:18,42.5','C:162,52 LW:146,66 RW:146,30 LD:178,64 RD:178,43','RW',{C:'Be the helper, one short pass away.',LW:'Net front, stick on the ice.',RW:'Protect the puck with your body.',LD:'Just inside the blue line.',RD:'Just inside the blue line, near your boards.',G:'Stay ready.'}],
+['Skate up the wall','RW drags a defender along. C goes down to the corner.','C:182,60 LW:177,35 RW:166,77 LD:131,34 RD:132,68 G:18,42.5','C:170,50 LW:148,68 RW:146,34 LD:172,70 RD:178,43','RW',{C:'Switch. Go to the corner RW just left.',LW:'Stay at the net.',RW:'Skate up the boards, look back for C.',LD:'Slide to the middle.',RD:'Be ready for a pass to the point.',G:'Stay ready.'}],
+['Leave it for the center','A soft pass back down the boards.','C:187,69 LW:178,34 RW:160,62 LD:131,36 RD:132,66 G:18,42.5','C:174,54 LW:148,64 RW:148,36 LD:168,71 RD:178,50','C',{C:'Pick it up and look to the slot.',LW:'Stay in front so the goalie can\'t see.',RW:'Pass, then roll to the slot.',LD:'Middle of the blue line.',RD:'Ready if it comes to you.',G:'Stay ready.'}],
+['Hit the slot','RW rolled off the wall and nobody followed.','C:185,66 LW:179,37 RW:164,48 LD:131,34 RD:131,58 G:18,42.5','C:169,55 LW:149,60 RW:150,34 LD:172,64 RD:178,50','RW',{C:'Pass it hard to the slot.',LW:'Screen, then look for a rebound.',RW:'Shoot right away.',LD:'Stay back as the safety.',RD:'Stay back as the safety.',G:'Stay ready.'}]),
+P('a21','Scoring plays','2-on-1 attack',
+['Two of us, one of them','Spread out. One defender can\'t cover two players far apart.','C:108,28 LW:84,18 RW:108,60 LD:70,36 RD:70,58 G:18,42.5','C:90,46 LW:88,68 RW:x LD:84,31 RD:138,43','C',{C:'You have the puck. Head up and go.',LW:'Hurry up behind them. You are the next wave.',RW:'Stay wide and level with C.',LD:'Follow, but stay behind the play.',RD:'Follow, but stay behind the play.',G:'Top of the crease.'}],
+['Puck in first','Keep the space between you as you cross the line.','C:134,24 LW:108,16 RW:131,64 LD:96,38 RD:96,60','C:116,48 LW:112,72 RD:158,42 LD:106,29','C',{C:'Carry it in on the outside.',LW:'Keep coming.',RW:'Wait for the puck to cross, then go hard.',LD:'Move up the ice.',RD:'Move up the ice.',G:'Stay ready.'}],
+['Look at the defender','Is the pass open, or is the shot open?','C:160,22 LW:136,14 RW:160,64 LD:118,36 RD:118,60','C:142,48 LW:138,72 RD:172,40 LD:134,31','C',{C:'If the defender comes to you, pass. If not, shoot.',LW:'Get in as the third player.',RW:'Stick on the ice, ready for the pass.',LD:'Stop near the blue line.',RD:'Stop near the blue line.',G:'Stay ready.'}],
+['Pass across and shoot','The goalie has to slide, so shoot fast.','C:173,26 LW:156,24 RW:174,58 LD:130,34 RD:130,58','C:160,48 LW:152,68 RD:178,40 LD:150,34','RW',{C:'Pass, then stop at the net for a rebound.',LW:'High slot in case it pops out.',RW:'Shoot it right away. Don\'t stop to dust it off.',LD:'Safety at the line.',RD:'Safety at the line.',G:'Stay ready.'}]),
+P('gg','Scoring plays','Give and go',
+['A defender is in the way','LW can\'t go through, so use a teammate.','C:144,38 LW:146,14 RW:144,70 LD:128,28 RD:128,56 G:18,42.5','C:152,46 LW:138,63 RW:136,22 LD:162,54 RD:160,20','LW',{C:'Get close and show your stick.',LW:'Bring the defender toward you first.',RW:'Stay wide on the far side.',LD:'Hold the blue line.',RD:'Hold the blue line.',G:'Stay ready.'}],
+['Give','A short pass to the middle, then skate.','C:149,36 LW:157,10 RW:154,68 LD:130,28 RD:130,56','C:155,45 LW:144,60 RW:142,24 LD:166,52 RD:161,25','C',{C:'Catch it. Look for LW right away.',LW:'Pass and GO. Don\'t stand and watch.',RW:'Head for the far side of the net.',LD:'Hold the line.',RD:'Hold the line.',G:'Stay ready.'}],
+['And go','LW skates behind the defender and gets it back.','C:156,36 LW:172,18 RW:168,63 LD:131,30 RD:131,56','C:160,45 LW:150,58 RW:148,26 LD:174,46 RD:163,27','LW',{C:'Pass it into the space ahead of LW.',LW:'You beat them! Take the puck at full speed.',RW:'Keep going to the net.',LD:'Safety.',RD:'Safety.',G:'Stay ready.'}],
+['Cut to the net','Two choices: shoot, or slide it to RW.','C:166,38 LW:179,29 RW:180,57 LD:131,32 RD:131,56','C:166,47 LW:154,58 RW:156,30 LD:178,45 RD:171,25','LW',{C:'Follow in for the rebound.',LW:'Shoot first. Pass if the goalie comes to you.',RW:'Far post, stick on the ice.',LD:'Safety.',RD:'Safety.',G:'Stay ready.'}]),
+P('pt','Scoring plays','Point shot with a screen',
+['No play down low','They are crowding the corner, so go up high.','C:174,58 LW:177,33 RW:184,70 LD:131,32 RD:133,64 G:18,42.5','C:165,54 LW:146,62 RW:146,32 LD:176,68 RD:179,43','RW',{C:'Be close to help RW.',LW:'Net front.',RW:'Shield the puck. Look up at the blue line.',LD:'Be ready.',RD:'Call for it. Stay just inside the line.',G:'Stay ready.'}],
+['Low to high','Pass up the boards to the defence.','C:175,51 LW:178,33 RW:181,67 LD:131,34 RD:133,66','C:167,50 LW:141,63 RW:146,34 LD:174,61 RD:180,42','RD',{C:'Leave the corner and go to the net.',LW:'Stay near the crease, but not in it.',RW:'Pass, then get ready for a rebound.',LD:'Get level with RD for a pass.',RD:'Catch it and look across.',G:'Stay ready.'}],
+['Across the blue line','Now their goalie and wingers must move.','C:176,47 LW:178,30 RW:178,61 LD:132,35 RD:131,62','C:168,46 LW:145,56 RW:143,37 LD:174,55 RD:180,38','LD',{C:'Stand where the goalie can\'t see past you.',LW:'Get ready to tip it.',RW:'Watch the far side for a rebound.',LD:'Head up. Find a lane with no legs in it.',RD:'Flat, hard pass.',G:'Stay ready.'}],
+['Shoot through traffic','Low and on net. It doesn\'t need to be hard.','C:176,46 LW:177,30 RW:179,60 LD:137,46 RD:131,62','C:168,46 LW:149,56 RW:148,38 LD:174,54 RD:179,38','LD',{C:'Screen, then turn and look for the puck.',LW:'Stick on the ice for a tip.',RW:'Jump on any loose puck.',LD:'Step to the middle and shoot low.',RD:'Cover for LD. You are the safety.',G:'Stay ready.'}]),
+P('bn','Scoring plays','Pass from behind the net',
+['Win it in the corner','C has the puck and is being chased.','C:186,66 LW:172,28 RW:167,59 LD:131,30 RD:131,57 G:18,42.5','C:163,48 LW:146,64 RW:146,28 LD:177,66 RD:179,43','C',{C:'Protect it, then skate behind the net.',LW:'Find a quiet spot in front.',RW:'Get open on your side.',LD:'Hold the line.',RD:'Hold the line.',G:'Stay ready.'}],
+['Go behind the net','The goalie has to look backward. That is hard!','C:196,44 LW:173,28 RW:170,60 LD:131,32 RD:131,56','C:167,46 LW:148,62 RW:148,30 LD:186,57 RD:180,37',[196,38.5],{C:'Use the net as a shield. Head up.',LW:'Stay open. Don\'t stand beside a defender.',RW:'Slide toward the far post.',LD:'Stay at the line.',RD:'Stay at the line.',G:'Stay ready.'}],
+['Pass out front','LW shoots before the goalie turns around.','C:195,32 LW:175,26 RW:174,59 LD:131,34 RD:131,56','C:169,42 LW:150,60 RW:152,32 LD:183,53 RD:183,35','LW',{C:'Quick pass out front.',LW:'Shoot it as soon as you get it.',RW:'Get to the far side of the net.',LD:'Safety.',RD:'Safety.',G:'Stay ready.'}],
+['Look for the rebound','Many goals come on the second shot.','C:190,27 LW:177,29 RW:176,54 LD:131,34 RD:131,56','C:170,43 LW:154,58 RW:156,32 LD:184,57 RD:183,36',[181,50],{C:'Come out in front.',LW:'Keep going to the net.',RW:'Bang it in!',LD:'Safety.',RD:'Safety.',G:'Stay ready.'}]),
+P('dp','Scoring plays','Drop pass',
+['Cross with speed','RD joins the rush behind C.','C:112,40 LW:108,16 RW:108,68 LD:90,30 RD:92,54 G:18,42.5','C:100,46 LW:94,70 RW:94,20 LD:140,54 RD:140,32','C',{C:'Skate right at their defence.',LW:'Stay wide.',RW:'Stay wide.',LD:'You stay back, because RD is going.',RD:'Join in! Follow behind C.',G:'Top of the crease.'}],
+['Push them back','Their defence backs up because C is coming fast.','C:136,36 LW:130,14 RW:130,70 LD:104,34 RD:116,42','C:120,52 LW:116,70 RW:114,20 LD:156,51 RD:156,29','C',{C:'Carry it in, straight at them.',LW:'Go wide to the net.',RW:'Go wide to the net.',LD:'Stay in the middle as the safety.',RD:'Two or three stick lengths behind C.',G:'Stay ready.'}],
+['Leave it','C leaves the puck and keeps skating.','C:155,38 LW:154,15 RW:152,70 LD:122,38 RD:138,41','C:131,52 LW:132,68 RW:132,22 LD:165,49 RD:165,31','RD',{C:'Stop the puck and leave it. Don\'t pass it hard backward.',LW:'Keep going to the net.',RW:'Keep going to the net.',LD:'Middle of the blue line.',RD:'Skate onto the puck.',G:'Stay ready.'}],
+['Shoot from the slot','C is now the screen.','C:175,42 LW:172,21 RW:172,63 LD:129,40 RD:151,42','C:142,49 LW:146,64 RW:146,26 LD:174,52 RD:174,32','RD',{C:'Stop in front of the goalie.',LW:'Rebounds on the left.',RW:'Rebounds on the right.',LD:'You are the only one back. Stay there.',RD:'Shoot while they are backing up.',G:'Stay ready.'}]),
+P('dl','Scoring plays','Turn back and find the late player',
+['Outside lane is closing','Their defence is lined up on RW.','C:134,48 LW:130,18 RW:140,75 LD:108,34 RD:110,58 G:18,42.5','C:124,54 LW:122,70 RW:118,24 LD:156,67 RD:158,42','RW',{C:'Drive to the net.',LW:'Go to the far side.',RW:'Skate at them, then get ready to turn.',LD:'Safety. Stay back.',RD:'Hurry up. You are the late player.',G:'Stay ready.'}],
+['Turn back to the boards','A tight turn makes space. C takes a defender away.','C:171,47 LW:158,22 RW:151,77 LD:124,38 RD:132,56','C:142,51 LW:136,70 RW:136,26 LD:163,68 RD:174,38','RW',{C:'Go all the way to the net.',LW:'Far side of the net.',RW:'Turn toward the boards and look to the middle.',LD:'Middle of the blue line.',RD:'Come into the open space.',G:'Stay ready.'}],
+['Hit the late player','Nobody picked up RD.','C:176,48 LW:170,25 RW:147,76 LD:129,40 RD:151,54','C:154,44 LW:140,64 RW:142,28 LD:160,69 RD:178,39','RD',{C:'Screen the goalie.',LW:'Look for the rebound.',RW:'Pass it to the middle.',LD:'You are the safety now.',RD:'Catch it in stride.',G:'Stay ready.'}],
+['Step in and shoot','RW drops back to cover for RD.','C:177,48 LW:174,27 RW:132,66 LD:129,40 RD:160,53','C:160,44 LW:148,60 RW:150,30 LD:167,61 RD:179,40','RD',{C:'Screen, then rebound.',LW:'Rebound on the far side.',RW:'Cover the blue line for RD. Good teammates do this.',LD:'Safety.',RD:'Shoot!',G:'Stay ready.'}]),
+P('ofo','Scoring plays','Faceoff in their end',
+['Line up','Everyone knows their job before the puck drops.','C:164.5,64.5 LW:164,48 RW:164,80 LD:132,44 RD:132,70 G:18,42.5','C:173.5,64.5 LW:173,79 RW:173,48 LD:184,66 RD:181,51',[169,64.5],{C:'Win it back to RD.',LW:'Inside spot. You go to the net.',RW:'Boards side. Help C win it.',LD:'Middle of the blue line.',RD:'Straight behind C.',G:'Stay ready.'}],
+['Win it back','Puck goes to the point. LW goes to the net.','C:166,59 LW:175,41 RW:171,75 LD:131,42 RD:134,68','C:172,66 LW:160,75 RW:158,50 LD:183,64 RD:180,52','RD',{C:'Pull it back, then get in the way.',LW:'Go straight to the net front.',RW:'Battle for loose pucks.',LD:'Safety.',RD:'Get it under control.',G:'Stay ready.'}],
+['Shoot with people in front','Slide to the middle for a better angle.','C:174,53 LW:177,37 RW:176,68 LD:131,36 RD:137,55','C:168,59 LW:149,66 RW:149,49 LD:181,60 RD:179,45','RD',{C:'Go to the net for a tip.',LW:'Screen the goalie.',RW:'Rebounds on your side.',LD:'Cover the middle behind RD.',RD:'Low shot through the traffic.',G:'Stay ready.'}]),
+P('rg','Moving up','Regroup and try again',
+['No room ahead','They are blocking the middle. Don\'t force it.','C:110,43 LW:114,16 RW:112,69 LD:82,30 RD:78,56 G:18,42.5','C:94,36 LW:117,59 RW:117,27 LD:137,54 RD:137,32','LD',{C:'You are covered. Come back and help.',LW:'Stay onside.',RW:'Stay onside.',LD:'Head up. Look for your partner.',RD:'Get wide and call for it.',G:'Be ready for a pass back.'}],
+['Across to the other defence','C swings back toward our end to build speed.','C:92,52 LW:108,13 RW:108,74 LD:74,34 RD:77,60','C:86,42 LW:112,61 RW:112,25 LD:134,54 RD:134,32','RD',{C:'Swing low and get your feet moving.',LW:'Come back a bit so you are not standing still.',RW:'Come back a bit so you are not standing still.',LD:'Pass, then drop behind as the safety.',RD:'Catch it and look up.',G:'Stay ready.'}],
+['Hit C with speed','C is moving. They are standing still.','C:107,50 LW:115,12 RW:113,75 LD:78,36 RD:84,60','C:95,45 LW:116,62 RW:117,25 LD:138,54 RD:138,32','C',{C:'Catch it at full speed.',LW:'Go when C goes.',RW:'Go when C goes.',LD:'Stay back.',RD:'Pass to where C is going, not where C is.',G:'Stay ready.'}],
+['Into their end','Three lanes, puck first.','C:137,47 LW:133,14 RW:132,74 LD:104,34 RD:106,58','C:120,44 LW:128,63 RW:128,24 LD:152,56 RD:152,34','C',{C:'Carry it in, then look for a wing.',LW:'Wait for the puck, then drive wide.',RW:'Wait for the puck, then drive wide.',LD:'Follow up.',RD:'Follow up.',G:'Stay ready.'}]),
+P('pp','Extra player','Power play umbrella',
+['We have one more player','Spread out so they can\'t cover everyone.','C:177,39 LW:170,24 RW:148,69 LD:148,15 RD:134,42 G:18,42.5','C:150,33 LW:150,52 RW:x LD:176,53 RD:177,31','RD',{C:'In front of the goalie.',LW:'Low on the left side, near the net.',RW:'Out wide on the right.',LD:'Out wide on the left.',RD:'Top of the umbrella. You run the show.',G:'Stay ready.'}],
+['Move it to the right','Their box slides over.','C:177,46 LW:170,26 RW:149,70 LD:148,18 RD:134,44 G:18,42.5','C:154,43 LW:154,62 LD:175,59 RD:178,37','RW',{C:'Move with the puck so you stay in the way.',LW:'Creep into the open space.',RW:'Hold it a second so they come to you.',LD:'Stay wide. It is coming back to you.',RD:'Stay at the top for the return pass.',G:'Stay ready.'}],
+['Back to the top','Pass fast. The puck moves quicker than they can skate.','C:177,43 LW:171,25 RW:149,68 LD:148,15 RD:135,42 G:18,42.5','C:145,45 LW:154,57 LD:175,56 RD:178,35','RD',{C:'Stay in front.',LW:'Stay low for a rebound or pass.',RW:'Get it back to the top quickly.',LD:'Get your stick ready.',RD:'Don\'t stop it for long. Send it left.',G:'Stay ready.'}],
+['Open on the left','They are late getting there.','C:177,39 LW:172,31 RW:156,64 LD:151,17 RD:134,44 G:18,42.5','C:149,33 LW:155,50 LD:176,50 RD:166,22','LD',{C:'Screen, then rebound.',LW:'Stick down for a tip or rebound.',RW:'Sneak in from the far side.',LD:'You have time. Pick a spot and shoot.',RD:'Stay at the blue line as the safety.',G:'Stay ready.'}]),
+P('pk','Extra player','Penalty kill box',
+['Make a box','Four of us, five of them. Stay in a square in front of our net.','C:46,54 LW:46,31 RW:x LD:23,33 RD:23,51 G:16,42.5','C:28,42 LW:22,62 RW:54,13 LD:54,71 RD:67,42','oRD',{C:'Top corner of the box.',LW:'Top corner of the box.',LD:'Bottom corner of the box.',RD:'Bottom corner of the box.',G:'Find the puck through the players.'}],
+['Puck goes left, box slides left','Move together, like you are tied with a rope.','C:43,43 LW:46,19 LD:24,28 RD:20,48 G:14.5,39.5','C:27,38 LW:21,60 RW:54,13 LD:54,71 RD:66,42','oRW',{C:'Slide to the middle. Block the pass across.',LW:'Go to the shooter, stick in the lane.',LD:'Move over, but stay near the net.',RD:'Protect the net front.',G:'Slide over with the puck.'}],
+['Back to the top','One player steps up. The rest hold the box.','C:56,43 LW:43,29 LD:22,33 RD:22,51 G:16.5,42.5','C:28,42 LW:22,62 RW:54,13 LD:54,71 RD:67,42','oRD',{C:'Step up at the shooter. Don\'t go past them.',LW:'Back to your corner of the box.',LD:'Back to your corner of the box.',RD:'Back to your corner of the box.',G:'Come out for the point shot.'}],
+['Now to the right','Same thing the other way.','C:46,66 LW:43,42 LD:20,38 RD:24,57 G:14.5,45.5','C:27,46 LW:21,65 RW:54,17 LD:54,72 RD:66,44','oLD',{C:'Go to the shooter, stick in the lane.',LW:'Slide to the middle.',LD:'Protect the net front.',RD:'Move over, but stay near the net.',G:'Slide over with the puck.'}]),
+P('off','Rules','Offside',
+['Watch the blue line','RW has the puck. LW is skating too fast.','C:104,43 LW:116,18 RW:106,66 LD:84,30 RD:84,56 G:18,42.5','C:96,50 LW:92,68 RW:94,20 LD:138,56 RD:138,32','RW',{LW:'Look at the puck, not just the net.',C:'Stay beside or behind the puck.',RW:'Your teammates must wait for you.'}],
+['Whistle! Offside','LW went over the blue line before the puck did.','C:112,43 LW:136,18 RW:114,66 LD:92,30 RD:92,56','C:104,50 LW:100,68 RW:102,20 LD:144,56 RD:148,30','RW',{LW:'Both skates went over the line too early.',C:'You were fine. You stayed behind the puck.',RW:'Not your fault, but look up for your wingers.'}],
+['Try it again','This time LW turns along the blue line and waits.','C:106,43 LW:119,22 RW:110,66 LD:88,30 RD:88,56','C:98,50 LW:94,68 RW:96,20 LD:138,56 RD:138,32','RW',{LW:'Skate along the line, not over it.',C:'Slow down half a step.',RW:'Get to the line quickly.'}],
+['Puck goes in first','Now it is onside.','C:117,44 LW:121,28 RW:128,68 LD:98,30 RD:98,56','C:108,52 LW:104,66 RW:104,22 LD:146,58 RD:146,34','RW',{LW:'Wait... now go!',C:'Go in right after the puck.',RW:'You did it. Everyone can come in.'}],
+['Go!','LW is in with speed and gets the pass.','C:146,46 LW:152,22 RW:146,70 LD:124,32 RD:124,56','C:132,50 LW:126,64 RW:130,26 LD:160,60 RD:164,38','LW',{LW:'Being patient got you the puck.',C:'Drive to the net.',RW:'Pass across to the open player.'}]),
+P('ic','Rules','Icing',
+['Shot from too far back','RD is behind the center red line.','C:90,42 LW:94,18 RW:94,68 LD:62,30 RD:70,57 G:16,42.5','C:82,50 LW:84,68 RW:88,24 LD:128,56 RD:128,30','RD',{RD:'Look where the red line is before you shoot it.',C:'Get open so RD has a pass.',RW:'Get open so RD has a pass.',LW:'Get open so RD has a pass.'}],
+['That is icing','It crossed the red line and their goal line with nobody touching it.','C:112,42 LW:116,18 RW:116,68 LD:76,30 RD:78,57','C:98,50 LW:100,66 RW:100,24 LD:168,60 RD:168,32',[192,66],{RD:'Now the faceoff comes back to our end.',C:'Line up for a faceoff in our end.'}],
+['Do this instead','Pass or skate to the red line first.','C:98,44 LW:106,18 RW:106,72 LD:80,30 RD:98,58','C:88,46 LW:92,70 RW:96,26 LD:128,56 RD:128,30','RD',{RD:'Get to the red line with the puck.',RW:'Slow down so you stay onside.',LW:'Slow down so you stay onside.',C:'Slow down so you stay onside.'}],
+['Dump it in and chase','Shot from the red line is fine. Now forecheck.','C:140,48 LW:138,22 RW:152,68 LD:108,32 RD:112,56','C:126,50 LW:124,64 RW:122,26 LD:172,64 RD:170,34',[187,72],{RD:'Shoot it low and hard into the corner.',RW:'First one in. Go!',C:'Follow as the second player.',LW:'Third player. Stay high.'}])
+];
+const toPos=(s,prev)=>{const o={...prev};s.split(' ').forEach(k=>{const [a,b]=k.split(':');o[a]=b==='x'?null:b.split(',').map(Number)});return o};
+for(const p of PLAYS){let u={},o={G:[186,42.5]};p.frames=p.steps.map(([t,say,us,op,puck,tips])=>{u=toPos(us,u);o=toPos(op,o);
+  const pk=typeof puck==='string'?(puck[0]==='o'&&puck!=='o'?o[puck.slice(1)]:u[puck]):puck;
+  if(pk)o={...o,G:[186,42.5+Math.max(-3.5,Math.min(3.5,(pk[1]-42.5)*.12))]};
+  return{t,say,us:u,op:o,puck,tips}})}
+
+/* ---------- helpers ---------- */
+const $=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const el=(n,a={},...k)=>{const e=document.createElementNS(NS,n);for(const i in a)e.setAttribute(i,a[i]);e.append(...k);return e};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t,mix=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t)];
+const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t),dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const copy=o=>JSON.parse(JSON.stringify(o));
+const attach=(h,us,op)=>{if(Array.isArray(h))return h;const o=h[0]==='o',p=o?op[h.slice(1)]:us[h];if(!p)return[100,42.5];
+  if(p[0]<9&&!o)return[3.2,p[1]+(p[1]>42.5?-4.6:4.6)];if(p[0]>186&&!o)return[p[0],p[1]+(p[1]>42.5?-4.8:4.8)];
+  return[p[0]+(o?-4.8:4.8),p[1]+1.6]};
+/* positions part-way (u 0..1) from frame a to frame b */
+const at=(a,b,u)=>{const e=ease(u),m=(x,y)=>{const o={};for(const k of ORD)o[k]=y[k]?(x&&x[k]?mix(x[k],y[k],e):y[k]):null;return o};
+  const us=m(a&&a.us,b.us),op=m(a&&a.op,b.op);let pk=attach(b.puck,us,op);
+  if(a&&JSON.stringify(a.puck)!==JSON.stringify(b.puck))pk=mix(attach(a.puck,us,op),u<1?attach(b.puck,b.us,b.op):pk,ease((u-.2)/.6));
+  return{us,op,puck:pk}};
+window.__t={PLAYS,at,ORD,dist};
+
+/* ---------- state ---------- */
+const blank=()=>{const f=PLAYS.find(p=>p.id==='cf').frames[0];return[{us:copy(f.us),op:copy(f.op),puck:[100,42.5],say:'',lines:[]}]};
+const S={mode:'plays',play:'dz',step:0,me:'C',view:'',speed:'1',after:'next',turn:false,free:blank(),fi:0,showOpp:true,name:'',edit:null};
+let mine=[],u=1,playing=false,hold=0,moved=null,q=null,score=[0,0],tool='move',undo=[],cam=100,busy=false,db=null,last=0;
+const all=()=>[...PLAYS,...mine],cur=()=>all().find(p=>p.id===S.play)||PLAYS[0];
+const frames=()=>S.mode==='free'?S.free:cur().frames,idx=()=>S.mode==='free'?S.fi:S.step;
+const setIdx=i=>{if(S.mode==='free')S.fi=i;else S.step=i};
+const keep=()=>{try{localStorage.setItem('rinkboard',JSON.stringify(S))}catch(e){}};
+
+const zone=x=>x<77?46:x>123?154:100;
+/* ---------- rink drawing ---------- */
+const ice=$('ice'),R=el('g');ice.append(R);
+const circ=(x,y,r,a)=>el('circle',{cx:x,cy:y,r,...a}),ln=(x,y,X,Y,c,w)=>el('line',{x1:x,y1:y,x2:X,y2:Y,stroke:c,'stroke-width':w});
+const RED='#dd8a94',BLU='#7fa6d6';
+const labels=[];
+{const box=(a)=>el('rect',{x:0,y:0,width:200,height:85,rx:28,...a});
+ R.append(box({fill:'#fff',stroke:'#1c1d21','stroke-width':4.4}),box({fill:'#fbfdfe',stroke:'#ffd21f','stroke-width':2}));
+ R.append(ln(75,0.8,75,84.2,BLU,1.6),ln(125,.8,125,84.2,BLU,1.6),ln(100,.8,100,84.2,RED,1.6),circ(100,42.5,15,{fill:'none',stroke:BLU,'stroke-width':.5}),circ(100,42.5,1,{fill:BLU}));
+ for(const s of[0,1]){const X=x=>s?200-x:x;
+  R.append(ln(X(11),6.2,X(11),78.8,RED,.5),el('path',{d:`M${X(11)} 36.5A6 6 0 0 ${s?0:1} ${X(11)} 48.5Z`,fill:'#d3e6f7',stroke:RED,'stroke-width':.4}),
+   el('rect',{x:s?189:7,y:39.5,width:4,height:6,rx:1.2,fill:'#e9e9ea',stroke:'#c23a4b','stroke-width':.6}));
+  for(const y of[20.5,64.5]){R.append(circ(X(31),y,15,{fill:'none',stroke:RED,'stroke-width':.5}),circ(X(31),y,1.1,{fill:RED}),circ(X(80),y,1.1,{fill:RED}));
+   for(const d of[-1,1])for(const h of[-3,3])R.append(ln(X(31)+h,y+d*15,X(31)+h,y+d*17,RED,.5))}
+  const t=el('text',{'text-anchor':'middle','font-size':4.4,'font-weight':600,fill:'#7b828d','font-family':'Barlow, Arial, sans-serif'});t.textContent=s?'Their end':'Our end';t._p=[X(62),42.5];labels.push(t);R.append(t)}
+}
+const gLines=el('g'),gT=el('g');R.append(gLines,gT);
+const toks={};
+for(const s of['op','us'])for(const k of ORD){const g=el('g',{class:'tok'}),t=el('text',{'text-anchor':'middle',y:1.75,'font-size':4.6,'font-weight':700,fill:'#fff','font-family':'Barlow Condensed, Arial Narrow, Arial, sans-serif'});t.textContent=k;
+ g.append(circ(0,0,6.4,{fill:'transparent'}),s==='us'?circ(0,0,4.1,{fill:'#c8102e',stroke:'#fff','stroke-width':.5}):el('rect',{x:-3.7,y:-3.7,width:7.4,height:7.4,rx:1.3,fill:'#33363e',stroke:'#fff','stroke-width':.5}),t);
+ g._k=[s,k];toks[s+k]=g;gT.append(g)}
+const pk=el('g',{class:'tok'},circ(0,0,5,{fill:'transparent'}),circ(0,0,1.7,{fill:'#000',stroke:'#fff','stroke-width':.5}));pk._k=['puck'];gT.append(pk);
+const goal=el('g',{},circ(0,0,5.6,{fill:'#ffd21f','fill-opacity':.35,stroke:'#16181d','stroke-width':.7,'stroke-dasharray':'2 1.4'}));gT.prepend(goal);
+
+let port=false;
+const layout=()=>{const w=$('stage').clientWidth||360,h=$('stage').clientHeight||400,tall=h>w*.85;port=tall!==S.turn;
+ const v=S.view||(tall||h<420?'auto':'full');$('view').value=v;
+ /* the rink always fills the stage; the length shown stretches to use any spare room */
+ const W=90,L=v==='full'?205:clamp(port?W*h/w:W*w/h,98,205),c=clamp({d:0,n:100,o:200,full:100}[v]??cam,L/2-2.5,202.5-L/2);
+ R.setAttribute('transform',port?'matrix(0 -1 1 0 0 200)':'');
+ ice.setAttribute('viewBox',(port?[-2.5,200-c-L/2,W,L]:[c-L/2,-2.5,L,W]).join(' '));
+ const r=port?' rotate(90)':'';for(const t of labels)t.setAttribute('transform',`translate(${t._p})`+r)};
+
+let now=null; /* positions on screen */
+const put=(g,p)=>{if(!p){g.setAttribute('display','none');return}g.removeAttribute('display');g.setAttribute('transform',`translate(${p[0].toFixed(2)} ${p[1].toFixed(2)})`+(port?' rotate(90)':''))};
+const arrow=(pts,c,w,dash)=>{const g=el('g',{stroke:c,'stroke-width':w,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'});
+ const p=el('path',{d:'M'+pts.map(a=>a.map(n=>n.toFixed(1)).join(' ')).join('L')});if(dash)p.setAttribute('stroke-dasharray',dash);g.append(p);
+ const e=pts[pts.length-1];let b=pts[0];for(let i=pts.length-2;i>=0;i--)if(dist(pts[i],e)>3){b=pts[i];break}
+ const an=Math.atan2(e[1]-b[1],e[0]-b[0]);g.append(el('path',{d:[-.5,.5].map(d=>`M${e[0]} ${e[1]}L${(e[0]-3.4*Math.cos(an+d)).toFixed(1)} ${(e[1]-3.4*Math.sin(an+d)).toFixed(1)}`).join('')}));return g};
+const draw=()=>{const F=frames(),i=clamp(idx(),0,F.length-1),b=F[i],a=i?F[i-1]:null;
+ let p;
+ if(S.mode==='quiz'){p=q.pos}else p=moved||at(a,b,u);
+ now=p;
+ if(S.mode!=='quiz'&&!moved&&!busy&&u<1)cam=lerp(cam,zone(at(a,b,1).puck[0]),.09);
+ layout();
+ for(const k of ORD){const g=toks['us'+k];put(g,p.us[k]);const m=k===S.me;g.children[1].setAttribute('fill',m?'#ffd21f':'#c8102e');g.children[1].setAttribute('stroke',m?'#16181d':'#fff');g.children[1].setAttribute('r',m?4.7:4.1);g.children[2].setAttribute('fill',m?'#16181d':'#fff');
+  put(toks['op'+k],S.mode==='free'&&!S.showOpp?null:p.op[k])}
+ put(pk,p.puck);
+ gLines.textContent='';
+ if(a&&S.mode!=='quiz'&&!moved){for(const k of ORD){const s=a.us[k],e=b.us[k];if(s&&e&&dist(s,e)>6){const n=dist(s,e),f=(n-4.6)/n;gLines.append(arrow([s,mix(s,e,f)],k===S.me?'#a87d00':'#c8102e',k===S.me?1:.6,'1.8 1.8'))}}
+  if(JSON.stringify(a.puck)!==JSON.stringify(b.puck)){const e=at(a,b,1),s=attach(a.puck,a.us,a.op);if(dist(s,e.puck)>3)gLines.append(arrow([s,e.puck],'#16181d',.7))}}
+ if(S.mode==='free'&&(!playing||u>=1))for(const l of b.lines||[])if(l.length>1)gLines.append(arrow(l,'#16181d',1));
+ if(q&&S.mode==='quiz'&&q.done)put(goal,q.ans);else put(goal,null);
+};
+
+/* ---------- text and controls ---------- */
+const PX={plays:'pPlays',quiz:'pQuiz',free:'pFree'};
+const text=()=>{const F=frames(),i=idx(),f=F[i];
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+ document.querySelectorAll('#me button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===S.me));
+ for(const m in PX)$(PX[m]).hidden=m!==S.mode;
+ $('pick').hidden=S.mode!=='plays';$('tools').hidden=S.mode!=='free';$('cap').classList.toggle('q',S.mode==='quiz');$('trans').hidden=$('prog').hidden=S.mode==='quiz';
+ $('speed').parentNode.hidden=S.mode==='quiz';$('after').parentNode.hidden=S.mode!=='plays';
+ $('play').textContent=playing?'Pause':'Play';$('back').disabled=i===0;$('next').disabled=i>=F.length-1;
+ if($('prog').childElementCount!==F.length)$('prog').innerHTML=F.map((_,n)=>`<button data-i="${n}" aria-label="Step ${n+1}"></button>`).join('');
+ [...$('prog').children].forEach((b,n)=>{b.className=n<=i?'on':'';n===i?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current')});
+ $('putback').hidden=!moved||S.mode!=='plays';const tip=$('tip');tip.textContent='';
+ const setTip=(h,t)=>{tip.hidden=!t;if(t){const b=document.createElement('b');b.textContent=/[.!?]$/.test(h)?h+' ':h+': ';tip.append(b,t)}};
+ if(S.mode==='plays'){$('ttl').textContent=f.t||cur().name;$('say').textContent=f.say||'';setTip(NAME[S.me],cur().own?'':!f.us[S.me]?'You are not on the ice for this one. Watch what your teammates do.':f.tips?.[S.me]||GUIDE[S.me][0]);
+  $('del').hidden=!cur().own}
+ if(S.mode==='quiz'){$('ttl').textContent='Where should you be?';$('say').textContent=q.none?'Pick another position to get questions.':`${q.name}: "${q.f.t}". Drag the yellow ${S.me} to the right spot.`;
+  setTip(q.res||'',q.done?(q.f.tips[S.me]||''):'');$('check').disabled=!!q.done;$('score').textContent=score[1]?`${score[0]} of ${score[1]} right`:''}
+ if(S.mode==='free'){$('ttl').textContent=`Step ${i+1} of ${F.length}`;$('say').textContent=playing?(f.say||''):'Drag anyone, tap Add step, then drag again. Name and save it below.';setTip('','');
+  if(document.activeElement!==$('note'))$('note').value=f.say||'';if(document.activeElement!==$('nm'))$('nm').value=S.name;
+  $('tMove').setAttribute('aria-pressed',tool==='move');$('tDraw').setAttribute('aria-pressed',tool==='draw');$('opp').setAttribute('aria-pressed',S.showOpp);
+  $('undo').disabled=!undo.length;$('delS').disabled=F.length<2}
+ ice.style.touchAction=S.mode==='free'&&tool==='draw'?'none':'pan-y';
+ $('ttl').dataset.e=/[!?.]$/.test($('ttl').textContent)?'':'.';const g=GUIDE[S.me];$('gT').textContent=NAME[S.me]+"'s job";$('gR').textContent=g[0];
+ $('jobs').innerHTML=['In our end','In the middle','In their end'].map((h,n)=>`<div><h3>${h}</h3><p>${g[n+1]}</p></div>`).join('');
+};
+const show=()=>{text();draw();keep()};
+const lists=()=>{const gs={};for(const p of PLAYS)(gs[p.g]??=[]).push(p);if(mine.length)gs['My plays']=mine;
+ for(const id of['pick','start']){const s=$(id);s.textContent='';if(id==='start')s.add(new Option('Choose a setup...',''));
+  for(const g in gs){const o=document.createElement('optgroup');o.label=g;for(const p of gs[g])o.append(new Option(p.name,p.id));s.append(o)}}
+ $('pick').value=cur().id};
+const snapCam=()=>{const F=frames(),i=idx();cam=zone(at(null,F[i],1).puck[0])};
+const go=(i,anim)=>{moved=null;hold=0;setIdx(clamp(i,0,frames().length-1));u=anim&&idx()>0?0:1;if(u===1)snapCam();show();if(u<1)run()};
+const open=id=>{S.play=id;$('pick').value=cur().id;go(0)};
+const stop=()=>{playing=false;u=1};
+
+/* ---------- playback ---------- */
+let raf=0;
+const run=()=>{if(!raf){last=performance.now();raf=requestAnimationFrame(tick)}};
+const tick=t=>{raf=0;const dt=Math.min(.05,(t-last)/1000)*Number(S.speed);last=t;
+ if(u<1){u=Math.min(1,u+dt/1.9);draw()}
+ else if(playing){hold+=dt;const f=frames()[idx()],need=1.6+Math.min(3,((f.say||'').length+(f.tips?.[S.me]||'').length)/45);
+  if(hold>need){hold=0;if(idx()<frames().length-1){setIdx(idx()+1);u=0;show()}
+   else if(S.mode==='free'){playing=false;show()}
+   else if(S.after==='loop')go(0);
+   else if(S.after==='next'){const A=all();open(A[(A.indexOf(cur())+1)%A.length].id)}
+   else{playing=false;show()}}}
+ if(u<1||playing)raf=requestAnimationFrame(tick)};
+$('play').onclick=()=>{moved=null;if(playing){playing=false;text();return}playing=true;hold=1.2;if(idx()>=frames().length-1&&frames().length>1)go(0);else show();run()};
+$('back').onclick=()=>{playing=false;go(idx()-1)};
+$('next').onclick=()=>{playing=false;go(idx()+1,true)};
+$('prog').onclick=e=>{const b=e.target.closest('button');if(b){playing=false;go(+b.dataset.i)}};
+$('pick').onchange=e=>open(e.target.value);
+for(const k of['speed','after','view'])$(k).onchange=e=>{S[k]=e.target.value;if(k==='view')snapCam2();show()};
+const snapCam2=()=>{if(now)cam=zone(now.puck[0])};
+$('turn').onclick=()=>{S.turn=!S.turn;show()};
+$('solo').onclick=()=>{const on=$('app').classList.toggle('solo');$('solo').setAttribute('aria-pressed',on);$('solo').textContent=on?'Show tips':'Board only';scrollTo(0,0);
+ try{const p=on?document.documentElement.requestFullscreen?.():document.fullscreenElement&&document.exitFullscreen();p?.catch?.(()=>{})}catch(e){}draw()};
+$('putback').onclick=()=>go(idx());
+
+/* ---------- quiz ---------- */
+const newQ=()=>{const c=[];for(const p of PLAYS)if(p.g!=='Rules')p.frames.forEach((f,i)=>{const e=f.us[S.me],s=i&&p.frames[i-1].us[S.me];if(!e||!s||f.puck===S.me)return;if(S.me==='G'?f.op&&(String(f.puck)[0]==='o'):dist(s,e)>9)c.push({name:p.name,f,ans:e,s,key:p.id+i})});
+ let l=c.filter(x=>!q||x.key!==q.key);if(!l.length)l=c;const x=l[Math.floor(Math.random()*l.length)];
+ const pos=at(null,x.f,1);pos.us={...pos.us,[S.me]:S.me==='G'?[32,42.5]:[...x.s]};q={...x,pos,done:false};cam=zone(x.ans[0]);const m=pos.us[S.me];m[0]=clamp(m[0],cam-40,cam+40)};
+$('nq').onclick=()=>{newQ();show()};
+$('check').onclick=()=>{const d=dist(q.pos.us[S.me],q.ans),k=S.me==='G'?.45:1;q.done=true;score[1]++;
+ if(d<=11*k){score[0]++;q.res='Right spot!'}else q.res=d<=20*k?'Close. The yellow ring is the best spot.':'Not quite. Look for the yellow ring.';show()};
+
+/* ---------- touch ---------- */
+const pt=e=>{const m=R.getScreenCTM().inverse(),p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m);return[clamp(p.x,3,197),clamp(p.y,3,82)]};
+const mark=()=>{undo.push(JSON.stringify({f:S.free,i:S.fi}));if(undo.length>60)undo.shift()};
+const drags=new Map();
+ice.addEventListener('touchstart',e=>{if(e.target.closest('.tok')||(S.mode==='free'&&tool==='draw'))e.preventDefault()},{passive:false});
+ice.addEventListener('pointerdown',e=>{const t=e.target.closest('.tok'),free=S.mode==='free';
+ if(free&&tool==='draw'){stop();mark();const l=[pt(e)];(S.free[S.fi].lines??=[]).push(l);drags.set(e.pointerId,{l});busy=true;ice.setPointerCapture(e.pointerId);return}
+ if(!t)return;const [s,k]=t._k;
+ if(S.mode==='quiz'&&(q.done||s!=='us'||k!==S.me))return;
+ stop();busy=true;
+ if(free){mark()}else if(S.mode==='plays'&&!moved){moved=at(null,frames()[S.step],1)}
+ const o=S.mode==='quiz'?q.pos:free?S.free[S.fi]:moved;
+ const a=s==='puck'?o.puck:o[s][k],p=pt(e);drags.set(e.pointerId,{o,s,k,d:[a[0]-p[0],a[1]-p[1]]});gT.append(t);ice.setPointerCapture(e.pointerId);text();draw()});
+ice.addEventListener('pointermove',e=>{const d=drags.get(e.pointerId);if(!d)return;const p=pt(e);
+ if(d.l){if(dist(d.l[d.l.length-1],p)>1.2)d.l.push(p)}else{const n=[clamp(p[0]+d.d[0],3,197),clamp(p[1]+d.d[1],3,82)];if(d.s==='puck')d.o.puck=n;else d.o[d.s][d.k]=n}draw()});
+const up=e=>{if(!drags.delete(e.pointerId))return;busy=drags.size>0;show()};
+ice.addEventListener('pointerup',up);ice.addEventListener('pointercancel',up);
+
+/* ---------- my board ---------- */
+const toFree=p=>{mark();S.free=p.frames.map(f=>({us:copy(f.us),op:copy(f.op),puck:[...attach(f.puck,f.us,f.op)],say:f.say||'',lines:copy(f.lines||[])}));S.fi=0;S.showOpp=true};
+$('tMove').onclick=()=>{tool='move';text()};$('tDraw').onclick=()=>{tool='draw';text()};
+$('undo').onclick=()=>{const s=undo.pop();if(s){const o=JSON.parse(s);stop();S.free=o.f;S.fi=o.i;show()}};
+$('clr').onclick=()=>{mark();S.free[S.fi].lines=[];show()};
+$('opp').onclick=()=>{S.showOpp=!S.showOpp;show()};
+$('addS').onclick=()=>{stop();mark();const f=copy(S.free[S.fi]);f.lines=[];f.say='';S.free.splice(S.fi+1,0,f);S.fi++;snapCam();show()};
+$('delS').onclick=()=>{stop();mark();S.free.splice(S.fi,1);S.fi=Math.max(0,S.fi-1);snapCam();show()};
+$('start').onchange=e=>{const p=all().find(x=>x.id===e.target.value);if(p){stop();toFree({frames:[p.frames[0]]});S.edit=null;S.name='';snapCam();show()}e.target.value=''};
+$('note').oninput=e=>{S.free[S.fi].say=e.target.value;keep()};$('nm').oninput=e=>{S.name=e.target.value;keep()};
+$('copy').onclick=()=>{const p=cur();playing=false;toFree(p);S.edit=p.own?p.id:null;S.name=p.own?p.name:p.name+' (ours)';S.mode='free';go(0)};
+const okP=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite);
+const parse=(id,d)=>{try{const f=JSON.parse(d.data);if(!Array.isArray(f)||!f.length)return null;
+ return{id,own:true,g:'My plays',name:String(d.name||'Untitled play'),frames:f.map(x=>{const t=o=>Object.fromEntries(ORD.map(k=>[k,okP(o?.[k])?o[k]:null]));return{us:t(x.us),op:t(x.op),puck:okP(x.puck)?x.puck:[100,42.5],say:String(x.say||''),lines:(Array.isArray(x.lines)?x.lines:[]).filter(l=>Array.isArray(l)&&l.every(okP))}})}}catch(e){return null}};
+const local=()=>{try{return JSON.parse(localStorage.getItem('rinkplays')||'{}')}catch(e){return{}}};
+const setMine=o=>{mine=Object.entries(o).map(([i,d])=>parse(i,d)).filter(Boolean);lists();if(S.mode==='plays'&&S.play!==cur().id)open(cur().id);else text()};
+$('save').onclick=async()=>{const name=S.name.trim()||'My play '+(mine.length+1),id=S.edit||'p'+Date.now().toString(36);
+ const fr=S.showOpp?S.free:S.free.map(f=>({...f,op:{}}));const d={name,data:JSON.stringify(fr)};$('msg').textContent='Saving...';
+ try{if(db)await db.doc('plays/'+id).set(d);else{const o=local();o[id]=d;localStorage.setItem('rinkplays',JSON.stringify(o));setMine(o)}
+  S.edit=id;S.name=name;show();$('msg').textContent='Saved. Find it at the bottom of the Plays list.'}catch(e){$('msg').textContent='Could not save. Try again in a moment.'}};
+let sure=0;
+$('del').onclick=async()=>{if(!sure){sure=setTimeout(()=>{sure=0;$('del').textContent='Delete play'},4000);$('del').textContent='Tap again to delete';return}
+ clearTimeout(sure);sure=0;$('del').textContent='Delete play';const id=S.play;
+ try{if(db)await db.doc('plays/'+id).delete();else{const o=local();delete o[id];localStorage.setItem('rinkplays',JSON.stringify(o));setMine(o)}if(S.edit===id)S.edit=null}catch(e){$('pmsg').textContent='Could not delete. Try again.'}};
+
+/* ---------- PDF ---------- */
+let dl=null;
+const lib=()=>window.jspdf?Promise.resolve():new Promise((r,j)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';s.onload=r;s.onerror=j;document.head.append(s)});
+const makePdf=async()=>{await lib();const vb=ice.getAttribute('viewBox').split(' ').map(Number),c=ice.cloneNode(true),k=1500/Math.max(vb[2],vb[3]);
+ c.removeAttribute('style');c.setAttribute('width',vb[2]*k);c.setAttribute('height',vb[3]*k);
+ const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(c));await im.decode();
+ const cv=document.createElement('canvas');cv.width=vb[2]*k;cv.height=vb[3]*k;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0);
+ const d=new window.jspdf.jsPDF({unit:'pt',format:'letter'});let y=54;
+ const say=(t,z,b)=>{if(!t)return;d.setFont('helvetica',b?'bold':'normal');d.setFontSize(z);for(const l of d.splitTextToSize(t,504)){d.text(l,54,y);y+=z*1.3}};
+ const F=frames(),head=S.mode==='plays'?`${cur().name}, step ${S.step+1} of ${F.length}`:S.mode==='free'?`${S.name||'My board'}, step ${S.fi+1} of ${F.length}`:'Where should you be?';
+ say(head,20,true);y+=2;const s=Math.min(504/vb[2],440/vb[3]);d.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',306-vb[2]*s/2,y,vb[2]*s,vb[3]*s);y+=vb[3]*s+26;
+ if(S.mode==='plays'){const f=F[S.step];say(f.t,15,true);say(f.say,12);y+=6;for(const p of ORD)if(f.tips?.[p]){say(`${NAME[p]}: ${f.tips[p]}`,12,p===S.me)}}
+ else say(S.mode==='free'?F[S.fi].say:$('say').textContent,12);
+ return d.output('blob')};
+window.__t.pdf=makePdf;
+$('pdf').onclick=async()=>{const m=$('pmsg');playing=false;u=1;show();if(!dl&&window.claude){m.textContent='PDF saving works when you open this page signed in to Claude.';return}
+ m.textContent='Making the PDF...';try{const data=await makePdf();if(dl)await dl.save({filename:'hockey-board.pdf',data});else{const l=document.createElement('a');l.href=URL.createObjectURL(data);l.download='hockey-board.pdf';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),60000)}m.textContent=''}catch(e){m.textContent='The PDF was not saved.'}};
+
+/* ---------- start ---------- */
+$('me').insertAdjacentHTML('beforeend',ORD.map(k=>`<button id="me-${k}" data-p="${k}" aria-label="${NAME[k]}">${k}</button>`).join(''));
+$('me').onclick=e=>{const b=e.target.closest('button');if(b){S.me=b.dataset.p;if(S.mode==='quiz'){q=null;newQ()}show()}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;stop();moved=null;S.mode=b.dataset.m;$('msg').textContent='';if(S.mode==='quiz'){if(!q||q.done)newQ();show()}else go(idx())};
+const boot=s=>{if(s&&s.free&&s.free.length)for(const k in S)if(k in s)S[k]=s[k];S.fi=clamp(S.fi,0,S.free.length-1);
+ $('speed').value=S.speed;$('after').value=S.after;setMine(local());S.step=clamp(S.step,0,cur().frames.length-1);if(S.mode==='quiz')newQ();else snapCam();show()};
+let saved=null;try{saved=JSON.parse(localStorage.getItem('rinkboard'))}catch(e){}
+boot(saved);
+window.claude?.hot?.snapshot(()=>S);window.claude?.hot?.ready?.(d=>{if(d&&d.free)boot(d)});
+const ro=new ResizeObserver(()=>draw());ro.observe($('stage'));
+if(window.claude?.use){claude.use('downloads').then(d=>dl=d).catch(()=>{});
+ claude.use('db').then(d=>{if(!d)return;db=d;d.collection('plays').onSnapshot(s=>{const o={};s.docs.forEach(x=>o[x.id]=x.data());setMine(o)},()=>{})}).catch(()=>{})}
+}
+</script></body></html>
